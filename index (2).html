@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>شايل المدينة</title>
+<meta name="claude:search" content="لعبة ثلاثية الأبعاد من منظور الشخص الثالث. توصّل طروداً غريبة في مدينة على ضهر مخلوق عملاق ماشي في صحرا مفتوحة فيها كنوز، بجويستيك على الشاشة أو لوحة المفاتيح.">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@500;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light;--ink:#2b1e4a;--paper:#fff4dc;--hot:#e4572e}
+html,body{margin:0;height:100%;overflow:hidden;background:#f3b56b;font-family:Tajawal,Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);inset-inline:8px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:8px 12px;font-weight:800;pointer-events:none;line-height:1.6}
+#joy,#jump{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);border:3px solid var(--ink);border-radius:50%;background:#fff4dc99;touch-action:none}
+#joy{left:20px;width:120px;height:120px}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--ink)}
+#jump{right:24px;width:84px;height:84px;background:var(--hot);color:#fff;font:26px Lalezar,Tahoma,sans-serif}
+#start{position:fixed;inset:0;background:#2b1e4ae6;color:#fff4dc;display:grid;place-content:center;text-align:center;padding:24px;line-height:1.8}
+h1{font:56px Lalezar,Tahoma,sans-serif;margin:0}
+#go{font:28px Lalezar,Tahoma,sans-serif;background:var(--hot);color:#fff;border:0;border-radius:12px;padding:8px 36px;justify-self:center}
+#task{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 160px);display:none;font:24px Lalezar,Tahoma,sans-serif;background:var(--hot);color:#fff;border:3px solid var(--ink);border-radius:12px;padding:8px 24px;white-space:nowrap}
+#shopbtn,#pop,#shop{position:fixed;font:22px Lalezar,Tahoma,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:12px}
+#shopbtn{top:calc(env(safe-area-inset-top,0px) + 100px);left:8px;padding:4px 16px}
+#pop{display:none;top:38%;left:50%;transform:translate(-50%,-50%);padding:16px 28px;text-align:center;white-space:nowrap;background:#ffe14d;pointer-events:none}
+#shop{display:none;top:50%;left:50%;transform:translate(-50%,-50%);width:min(300px,85vw);padding:12px;z-index:5;text-align:center}
+#shop button{display:block;width:100%;margin-top:8px;padding:8px;font:20px Lalezar,Tahoma,sans-serif;background:var(--hot);color:#fff;border:0;border-radius:8px}
+#shop button:disabled{opacity:.45}
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<button id="task">مهمة جديدة</button>
+<div id="shop"></div><div id="pop"></div>
+<div id="joy"><div id="knob"></div></div>
+<button id="jump">نط</button>
+<div id="start"><h1>شايل المدينة</h1>
+<p>روح لمكتب البريد الأحمر ودوس «مهمة جديدة».<br>دوّر على البيت اللي عليه السهم الأصفر، ووصّل الطرد وخد فلوسك.<br><small>الجويستيك أو WASD للمشي، ومسافة للنط. اسحب الشاشة تلف الكاميرا.<br>متلمسش البيوت! وانزل الصحرا من حرف المدينة ودوّر على الكنوز، وارجع من الدايرة الفيروزي.</small></p>
+<button id="go">ابدأ الشغل</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),R=Math.random;
+const scene=new T.Scene();scene.background=new T.Color(0xf3b56b);scene.fog=new T.Fog(0xf3b56b,50,150);
+const cam=new T.PerspectiveCamera(60,1,.1,300),ren=new T.WebGLRenderer({antialias:true});
+document.body.prepend(ren.domElement);ren.setPixelRatio(Math.min(devicePixelRatio,2));
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+onresize=size;size();
+scene.add(new T.HemisphereLight(0xfff1d6,0x5a3d6e,.9));
+const sun=new T.DirectionalLight(0xffffff,.6);sun.position.set(20,40,10);scene.add(sun);
+function mesh(g,c,x,y,z,p=scene){const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m}
+const box=(w,h,d,c,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,p);
+const ball=(r,c,x,y,z,p)=>mesh(new T.SphereGeometry(r,12,9),c,x,y,z,p);
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.position.set(40,80,30);
+scene.fog.near=80;scene.fog.far=290;Object.assign(sun.shadow.camera,{left:-160,right:160,top:160,bottom:-160,far:330});sun.shadow.mapSize.set(2048,2048);
+const shade=m=>{m.castShadow=m.receiveShadow=true;return m};
+const B=(w,h,d,c,x,y,z,p)=>shade(box(w,h,d,c,x,y,z,p)),S=(r,c,x,y,z,p)=>shade(ball(r,c,x,y,z,p));
+const cyl=(a,b,h,c,x,y,z,p,n=10)=>shade(mesh(new T.CylinderGeometry(a,b,h,n),c,x,y,z,p));
+const group=(p,x,y,z)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+// الصحرا تحت
+mesh(new T.PlaneGeometry(600,600),0xe8b065,0,-34,0).rotation.x=-Math.PI/2;
+const desert=[];for(let i=0;i<110;i++){const g=group(scene,(R()<.5?-1:1)*(105+R()*90),-34,R()*320-160);
+if(i%3==0){const s=5+R()*9;ball(s,0xd9964f,0,-s*.15,0,g).scale.y=.45}
+else if(i%3==1){cyl(1,1.2,9,0x3f7d4e,0,4.5,0,g);cyl(.6,.6,4,0x3f7d4e,2,6,0,g);box(2,1,1,0x3f7d4e,1,4.5,0,g)}
+else mesh(new T.DodecahedronGeometry(1+R()*3),0x9a6248,0,1,0,g);desert.push(g)}
+const beast=new T.Group();scene.add(beast);
+B(170,7,272,0x4f8a83,0,-3.55,0,beast);
+const ZS=[-108,-84,-60,-36,0,36,60,84,108],XS=[-78,-54,-30,0,30,54,78];
+{const c=document.createElement("canvas");c.width=1344;c.height=2160;const g=c.getContext("2d"),r=(x,z,w,h,f)=>{g.fillStyle=f;g.fillRect((x+84-w/2)*8,(z+135-h/2)*8,w*8,h*8)};
+r(0,0,168,270,"#d8c29a");r(0,6,24,36,"#b9a58c");for(const z of ZS)r(0,z,168,13,"#cfcac2");for(const x of XS)r(x,0,13,270,"#cfcac2");
+for(const z of ZS)r(0,z,168,10,"#45434b");for(const x of XS)r(x,0,10,270,"#45434b");
+for(const z of ZS)for(let x=-83;x<84;x+=5)r(x,z,2.5,.3,"#ffd23f");for(const x of XS)for(let z=-133;z<135;z+=5)r(x,z,.3,2.5,"#ffd23f");
+for(const x of XS)for(const z of ZS){r(x,z,10,10,"#45434b");for(let i=-4;i<=4;i+=1.6)for(const k of[-6.3,6.3]){r(x+i,z+k,.8,2,"#fff");r(x+k,z+i,2,.8,"#fff")}}
+const tx=new T.CanvasTexture(c);tx.anisotropy=ren.capabilities.getMaxAnisotropy();
+const road=new T.Mesh(new T.PlaneGeometry(168,270),new T.MeshLambertMaterial({map:tx}));road.rotation.x=-Math.PI/2;road.position.y=.05;road.receiveShadow=true;beast.add(road)}
+for(const x of[-37,-23,23,37])for(const z of[-48,-24,24,48]){const lx=x<0?x-0.1:x+0.1;cyl(.12,.16,5,0x2b1e4a,lx,2.5,z,beast);S(.45,0xffe9a0,lx,5.2,z,beast)}
+S(18,0x5f9c93,0,-6,-102,beast);
+for(const i of[-1,1]){S(3,0xffffff,i*8,0,-117,beast);S(1.5,0x2b1e4a,i*8,0,-119.6,beast);cyl(0,1.6,9,0xfff4dc,i*11,-13,-115,beast)}
+cyl(5,1,45,0x5f9c93,0,-10,111,beast).rotation.x=Math.PI/2+.2;
+const legs=[];for(const x of[-46,46])for(const z of[-66,66]){const l=group(beast,x,-7,z);cyl(5,4,26,0x3d6f69,0,-13,0,l);B(10,3,11,0x2f5a55,0,-26,-1,l);legs.push(l)}
+beast.children.forEach(o=>{if(o.position.z<-80)o.position.z-=45;else if(o.position.z>75)o.position.z+=45});legs.forEach(l=>{l.position.x*=1.45;l.position.z*=1.45});
+for(let z=-132;z<=132;z+=8)for(const x of[-84,84])B(.4,1.4,.4,0x2b1e4a,x,.7,z,beast);
+for(const x of[-84,84])box(.25,.25,264,0x2b1e4a,x,1.4,0,beast);
+// البيوت
+const walls=[0xfff4dc,0xe8798a,0x8e6bbf,0xf6c945,0x7cc6d6,0x9ccf7f],who=[[["الحاج","عم","الأسطى","دكتور","أستاذ"],["محمود","سيد","فتحي","رامي","فوزي","حسن"]],[["الحاجة","ست","أبلة","دكتورة","مدام"],["نادية","فاطمة","منى","سعاد","هدى","أمل"]]],houses=[];
+const face=walls.map(col=>{const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d"),r=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)};
+r(0,0,256,256,"#"+col.toString(16).padStart(6,"0"));for(let i=0;i<700;i++)r(R()*256,R()*256,3,3,i%2?"#0000000f":"#ffffff22");
+for(let y=216;y<256;y+=14)for(let x=(y%28?-16:0);x<256;x+=34)r(x,y,32,12,"#a5684a");r(0,126,256,8,"#fff8");
+for(const x of[24,176])for(const y of[38,148]){g.fillStyle="#fff";g.beginPath();g.arc(x+28,y+12,34,Math.PI,0);g.fill();r(x-6,y+10,68,58,"#fff");r(x,y+8,56,54,"#4f8fc0");g.beginPath();g.arc(x+28,y+10,28,Math.PI,0);g.fillStyle="#4f8fc0";g.fill();
+r(x+4,y,14,56,"#ffffff55");r(x+26,y-16,4,78,"#fff");r(x,y+26,56,4,"#fff");for(const d of[-18,62]){r(x+d,y+6,12,58,"#3f6b4a");for(let k=12;k<60;k+=9)r(x+d,y+k,12,2,"#0004")}
+r(x-8,y+66,72,10,"#7a4a32");for(let k=0;k<6;k++)r(x-4+k*12,y+60,8,8,k%2?"#e4572e":"#3f7d4e")}
+const t=new T.CanvasTexture(c);t.anisotropy=4;return new T.MeshLambertMaterial({map:t})});
+[-66,-42,-18,18,42,66].forEach((x,i)=>[-120,-96,-72,-48,-24,24,48,72,96,120].forEach((z,j)=>{
+const k=houses.length,h=5+(k*7%4),c=walls[(i*2+j)%6],g=group(beast,x,0,z),f=Math.abs(x)==12?-Math.sign(x):-Math.sign(x);
+const side=face[(i*2+j)%6],flat=new T.MeshLambertMaterial({color:c}),body=shade(new T.Mesh(new T.BoxGeometry(8,h,8),[side,side,flat,flat,side,side]));body.position.y=h/2;g.add(body);
+B(8.5,.35,8.5,0xfff4dc,0,h-.1,0,g);B(1.2,.3,3,0xcfc6b8,f*4.6,.15,0,g);if(h>6){B(1,.2,4,0xfff4dc,f*4.5,4.1,0,g);B(.1,.7,4,0x2b1e4a,f*4.95,4.55,0,g)}B(8.4,.6,8.4,0x8a5a44,0,.3,0,g);
+if(k%3){const r=shade(mesh(new T.ConeGeometry(6.2,3.4,4),k%2?0xb5452f:0x35506b,0,h+1.7,0,g));r.rotation.y=Math.PI/4;B(1,2.4,1,0x8a5a44,2,h+2,2,g)}
+else{B(8.6,.5,8.6,0x8a5a44,0,h+.25,0,g);S(2.6,0x35a7a0,0,h+.3,0,g)}
+B(.2,2.8,1.8,0x6b3f2a,f*4.05,1.4,0,g);S(.14,0xffe14d,f*4.25,1.4,.5,g);
+B(1.6,.25,3,walls[(k+3)%6],f*4.7,3.2,0,g);
+houses.push({x,z,h,f,name:who[k%2][0][(k>>1)%5]+" "+who[k%2][1][(k>>1)%6],no:k+1})}));
+for(const h of houses){const c=document.createElement("canvas");c.width=256;c.height=256;const tx=new T.CanvasTexture(c);
+const draw=()=>{const g=c.getContext("2d");g.fillStyle="#ffe14d";g.fillRect(0,0,256,256);g.strokeStyle="#2b1e4a";g.lineWidth=14;g.strokeRect(7,7,242,242);g.fillStyle="#2b1e4a";g.textAlign="center";g.direction="rtl";g.font="bold 160px Tajawal,Tahoma";g.fillText(h.no,128,166);g.font="bold 36px Tajawal,Tahoma";g.fillText(h.name,128,224,230);tx.needsUpdate=true};
+draw();document.fonts.ready.then(draw);const sp=new T.Sprite(new T.SpriteMaterial({map:tx,fog:false}));sp.scale.set(6,6,1);sp.position.set(h.x,h.h+7,h.z);beast.add(sp)}
+// مكتب البريد
+{const tex=(bg,line,bw,bh,rx,ry)=>{const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");g.fillStyle=line;g.fillRect(0,0,256,256);
+for(let y=0,r=0;y<256;y+=bh,r++)for(let x=r%2?-bw/2:0;x<256;x+=bw){g.fillStyle=bg;g.fillRect(x+2,y+2,bw-4,bh-4);g.fillStyle=R()<.5?"#0002":"#fff1";g.fillRect(x+2,y+2,bw-4,bh-4)}
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);return new T.MeshStandardMaterial({map:t,roughness:.9})};
+const put=(geo,mat,x,y,z)=>{const m=shade(new T.Mesh(geo,mat));m.position.set(x,y,z);beast.add(m);return m},bx=(w,h,d)=>new T.BoxGeometry(w,h,d);
+put(bx(6.6,3.8,4),tex("#a9462f","#d8cbb8",64,28,2,1),0,2.1,-4);
+B(7,.4,4.6,0x8d8a86,0,.2,-4,beast);B(3.4,.2,1,0xb9b5ae,0,.1,-1.3,beast);B(7,.3,4.4,0xf1e7d3,0,4.1,-4,beast);
+const tile=tex("#7d2f26","#3d1712",32,24,3,2);for(const k of[-1,1])put(bx(7.4,.18,2.9),tile,0,5,-4+k*1.2).rotation.x=k*.6;B(7.4,.2,.3,0x3d1712,0,5.82,-4,beast);
+const glass=new T.MeshStandardMaterial({color:0x9fd4ee,metalness:.6,roughness:.15,emissive:0x332200});
+for(const x of[-2.2,2.2]){B(1.8,1.8,.12,0x4a2f1f,x,2.1,-1.97,beast);put(bx(1.55,1.55,.1),glass,x,2.1,-1.92);B(.08,1.55,.05,0x4a2f1f,x,2.1,-1.85,beast);B(1.55,.08,.05,0x4a2f1f,x,2.1,-1.85,beast);B(2,.15,.4,0xf1e7d3,x,1.1,-1.85,beast)}
+B(1.7,2.7,.12,0x4a2f1f,0,1.7,-1.97,beast);for(const x of[-.38,.38]){put(bx(.62,2.3,.1),glass,x,1.7,-1.92);S(.07,0xd4a532,x*.3,1.6,-1.82,beast)}
+for(let i=0;i<10;i++)B(.66,.12,1.3,i%2?0xf1e7d3:0x1f5f8b,-2.97+i*.66,3.45,-1.45,beast).rotation.x=.35;
+for(const x of[-3.3,3.3]){cyl(.16,.2,3.8,0xf1e7d3,x,2.1,-1.9,beast);S(.22,0xffe9a0,x,4.45,-1.7,beast)}
+for(const [x,y,z,w] of[[3.9,.45,-1.7,.9],[4,1.2,-1.75,.6],[4.7,.35,-2.3,.7]]){B(w,w,w,0xb9874f,x,y,z,beast);B(.14,w+.02,w+.02,0xe0c08a,x,y,z,beast)}
+cyl(.45,.45,1.3,0xc0261c,-4.2,.95,-1.7,beast,18);S(.46,0xc0261c,-4.2,1.6,-1.7,beast);B(.5,.08,.06,0x111111,-4.2,1.35,-1.24,beast);B(.3,.3,.3,0x222222,-4.2,.15,-1.7,beast)}
+for(let z=-126,n=0;z<=126;z+=9)for(const x of[-7,7]){if(ZS.some(q=>Math.abs(q-z)<8)||(z>-12&&z<24))continue;const g=group(beast,x,0,z);B(1.8,.5,1.8,0xb9b5ae,0,.25,0,g);
+if(n++%4<2){for(let i=0;i<5;i++)cyl(.22,.3,1.1,i%2?0x8a6a45:0x75583a,i*i*.03,.9+i,0,g);for(let i=0;i<8;i++){const l=group(g,.5,5.4,0);l.rotation.y=i*Math.PI/4;B(.7,.08,1.7,0x2f8f4e,0,0,.8,l).rotation.x=.2;B(.4,.07,1.3,0x49a85a,0,-.45,2,l).rotation.x=.6}S(.3,0x8a5a2a,.7,5,.2,g)}
+else{cyl(.25,.45,2.6,0x6e4a2f,0,1.6,0,g);[[0,4,0,1.5,0x2f7d46],[.9,3.5,.3,1,0x3f9455],[-.9,3.6,-.2,1.1,0x388a4e],[0,5,.1,1,0x55a862],[.2,3.6,-.9,.9,0x49a05a]].forEach(q=>S(q[3],q[4],q[0],q[1],q[2],g))}}
+// البطل (وشه ناحية -z)
+const me=group(beast,0,0,5),skin=0xc98a62,hero=group(me,0,0,0);
+B(1,1.2,.6,0xe4572e,0,1.7,0,hero);B(1.02,.25,.62,0x2b1e4a,0,1.1,0,hero);cyl(.18,.18,.25,skin,0,2.4,0,hero);
+S(.55,skin,0,2.95,0,hero);S(.57,0x3a2418,0,3.1,.1,hero);B(.9,.18,.5,0x3a2418,0,3.45,-.25,hero);
+for(const i of[-1,1]){S(.13,0xffffff,i*.2,3,-.48,hero);S(.065,0x2b1e4a,i*.2,3,-.6,hero);box(.24,.06,.08,0x3a2418,i*.2,3.19,-.54,hero);S(.13,skin,i*.55,2.92,0,hero)}
+S(.09,0xb97750,0,2.84,-.56,hero);
+cyl(.62,.62,.22,0x1f8fff,0,3.55,0,hero,16);B(.75,.08,.5,0x1f8fff,0,3.47,-.65,hero);
+for(const i of[-1,1]){S(.025,0xffffff,i*.2-.02,3.03,-.67,hero);S(.09,0xe58a7a,i*.33,2.78,-.43,hero);S(.24,0xe4572e,i*.52,2.18,0,hero);B(.22,.22,.05,0xfff4dc,i*.22,2.22,-.32,hero).rotation.z=i*.6;B(.12,.9,.08,0x6b3f2a,i*.3,1.8,-.32,hero)}
+B(.06,1,.04,0xfff4dc,0,1.65,-.31,hero);B(.2,.16,.08,0xffe14d,0,1.12,-.34,hero);
+mesh(new T.TorusGeometry(.14,.03,6,12,Math.PI),0x8c2f2f,0,2.74,-.53,hero).rotation.z=Math.PI;
+const limb=(x,y,len,c,end,ec)=>{const g=group(hero,x,y,0);cyl(.17,.15,len,c,0,-len/2,0,g);end(g,len,ec);return g};
+const arms=[-.68,.68].map(x=>limb(x,2.2,1,0xe4572e,(g,l)=>{S(.19,skin,0,-l-.1,0,g);S(.08,skin,0,-l-.05,-.17,g);cyl(.2,.2,.18,0xfff4dc,0,-l+.08,0,g)}));
+const feet=[-.27,.27].map(x=>limb(x,1.05,.85,0x35506b,(g,l)=>B(.36,.25,.6,0x2b1e4a,0,-l-.07,-.1,g)));
+const pc=document.createElement("canvas");pc.width=pc.height=256;const ptex=new T.CanvasTexture(pc);
+function label(name,no){const c=pc.getContext("2d");c.fillStyle="#b9874f";c.fillRect(0,0,256,256);c.strokeStyle="#8a5f33";c.lineWidth=8;c.strokeRect(4,4,248,248);c.fillStyle="#d9b77a";c.fillRect(104,0,48,256);
+c.fillStyle="#fff";c.fillRect(20,70,216,126);c.fillStyle="#222";c.textAlign="center";c.direction="rtl";c.font="bold 34px Tajawal,Tahoma";c.fillText(name,128,118,200);c.fillText("بيت رقم "+no,128,162);
+for(let x=60;x<196;x+=8)c.fillRect(x,174,x%3?3:5,16);ptex.needsUpdate=true}
+const card=new T.MeshLambertMaterial({color:0xb9874f}),lab=new T.MeshLambertMaterial({map:ptex});
+const pack=shade(new T.Mesh(new T.BoxGeometry(1.2,1.1,.75),[card,card,lab,card,lab,card]));pack.position.set(0,1.85,.72);hero.add(pack);
+const cv=document.createElement("canvas");cv.width=1024;cv.height=256;
+function sign(){const c=cv.getContext("2d");c.fillStyle="#fff4dc";c.fillRect(0,0,1024,256);c.strokeStyle="#e4572e";c.lineWidth=20;c.strokeRect(10,10,1004,236);c.fillStyle="#2b1e4a";c.textAlign="center";c.direction="rtl";c.font="90px Lalezar,Tahoma";c.fillText("مكان المهام",512,105);c.font="72px Lalezar,Tahoma";c.fillText("تعالى خد الطرد ووصّله",512,210);tex.needsUpdate=true}
+const tex=new T.CanvasTexture(cv),board=new T.Sprite(new T.SpriteMaterial({map:tex}));board.scale.set(11,2.75,1);board.position.set(0,7.6,-3);beast.add(board);sign();document.fonts.ready.then(sign);
+const std=(c,m=.3,r=.35)=>new T.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const P=(g,geo,mat,x=0,y=0,z=0)=>{const o=shade(new T.Mesh(geo,mat));o.position.set(x,y,z);g.add(o);return o};
+const rub=std(0x151518,0,.9),alloy=std(0xe6e9ef,.55,.25),redm=std(0xd63b2f),white=std(0xf2f4f7),dark=std(0x23252b,.5,.4),win=std(0x6fb7e0,.6,.08);
+Object.assign(win,{transparent:true,opacity:.75});
+function tyre(g,r,t,spokes){const tor=(a,b,m)=>P(g,new T.TorusGeometry(a,b,10,32),m).rotation.y=Math.PI/2;
+tor(r,t,rub);tor(r-t,.035,alloy);tor(r,t*.4,dark);
+for(let i=0;i<22;i++){const a=i*Math.PI/11,k=P(g,new T.BoxGeometry(t*1.5,.05,.09),rub,0,Math.cos(a)*(r+t*.85),Math.sin(a)*(r+t*.85));k.rotation.x=a}
+for(let i=0;i<spokes;i++)P(g,new T.BoxGeometry(spokes>8?.015:.1,(r-t)*2,spokes>8?.015:.09),alloy).rotation.x=i*Math.PI/spokes;
+P(g,new T.CylinderGeometry(r*.17,r*.17,t*2+.1,16),alloy).rotation.z=Math.PI/2;P(g,new T.SphereGeometry(r*.09,10,8),redm,t+.07);P(g,new T.SphereGeometry(r*.09,10,8),redm,-t-.07)}
+const V=[{n:"عجلة",price:100,m:1.5,sp:20},{n:"عربية",price:300,m:2,sp:30},{n:"طيارة",price:700,m:3,sp:42},{n:"هليكوبتر",price:1500,m:4,sp:52}];
+const rides=V.map(()=>group(me,0,0,0)),wheel=(g,r,x,z)=>cyl(r,r,.25,0x222233,x,r,z,g,14).rotation.z=Math.PI/2;
+let [a,b,c,d]=rides;const V3=(x,y,z)=>new T.Vector3(x,y,z),up=V3(0,1,0);
+const tube=(g,r,c)=>shade(mesh(new T.CylinderGeometry(r,r,1,8),c,0,0,0,g));
+const span=(m,p1,p2)=>{const v=p2.clone().sub(p1);m.position.copy(p1).addScaledVector(v,.5);m.scale.y=v.length();m.quaternion.setFromUnitVectors(up,v.normalize())};
+const spin=[-1.15,1.15].map(z=>{const w=group(a,0,.65,z);shade(mesh(new T.TorusGeometry(.56,.09,8,28),0x222233,0,0,0,w)).rotation.y=Math.PI/2;
+mesh(new T.TorusGeometry(.47,.025,6,28),0xdddddd,0,0,0,w).rotation.y=Math.PI/2;for(let i=0;i<6;i++)box(.025,.94,.025,0xdddddd,0,0,0,w).rotation.x=i*Math.PI/6;cyl(.08,.08,.2,0x777788,0,0,0,w).rotation.z=Math.PI/2;return w});
+const F=V3(0,.65,-1.15),Rr=V3(0,.65,1.15),C=V3(0,.65,.1),seat=V3(0,1.25,.35),neck=V3(0,1.45,-.75),bar=V3(0,1.82,-.85);
+for(const [u,v] of[[Rr,C],[Rr,seat],[C,seat],[C,neck],[seat,neck],[neck,F],[neck,bar]])span(tube(a,.06,0x1f8fff),u,v);
+span(tube(a,.05,0x222233),V3(-.75,1.82,-.95),V3(.75,1.82,-.95));B(.3,.12,.6,0x3a2418,0,1.3,.35,a);
+const cranks=[-1,1].map(i=>({i,arm:tube(a,.04,0x777788),pedal:B(.3,.07,.22,0x222233,0,0,0,a),thigh:tube(a,.16,0x35506b),shin:tube(a,.13,0x35506b),shoe:B(.28,.18,.45,0x2b1e4a,0,0,0,a)}));
+let crank=0;
+function pedalling(){for(const q of cranks){const an=crank+(q.i>0?Math.PI:0),x=q.i*.3,axle=V3(x,.65,.1),pd=V3(x,.65+Math.sin(an)*.32,.1-Math.cos(an)*.32),hip=V3(x*.8,1.45,.25),foot=pd.clone().add(V3(0,.14,0));
+const d=foot.clone().sub(hip),len=d.length(),bend=Math.sqrt(Math.max(0,.64*.64-len*len/4)),knee=hip.clone().addScaledVector(d,.5).add(V3(0,-d.z,d.y).normalize().multiplyScalar(bend));
+span(q.arm,axle,pd);q.pedal.position.copy(pd);span(q.thigh,hip,knee);span(q.shin,knee,foot);q.shoe.position.copy(foot)}}
+const store=group(beast,0,0,16);B(6,3.4,4,0x35a7a0,0,1.7,0,store);B(6.6,.4,4.6,0x2b1e4a,0,3.6,0,store);B(1.4,2.2,.1,0x6b3f2a,0,1.1,2.03,store);
+for(const x of[-2,2])B(1.4,1.3,.1,0xaee6ff,x,1.7,2.03,store);for(let i=0;i<8;i++)B(.75,.15,1.2,i%2?0xfff4dc:0xe4572e,-2.62+i*.75,2.8,2.5,store).rotation.x=.3;
+const sc=document.createElement("canvas");sc.width=512;sc.height=160;const stex=new T.CanvasTexture(sc),sboard=new T.Sprite(new T.SpriteMaterial({map:stex}));sboard.scale.set(6,1.9,1);sboard.position.set(0,5,0);store.add(sboard);
+function ssign(){const c=sc.getContext("2d");c.fillStyle="#2b1e4a";c.fillRect(0,0,512,160);c.fillStyle="#ffe14d";c.textAlign="center";c.direction="rtl";c.font="90px Lalezar,Tahoma";c.fillText("المتجر",256,110);stex.needsUpdate=true}ssign();document.fonts.ready.then(ssign);
+const blue=0x1f6fe0,chrome=0xd9dde3,black=0x17171d;
+const torus=(g,r,t,c,x,y,z,arc=Math.PI*2)=>shade(mesh(new T.TorusGeometry(r,t,10,26,arc),c,x,y,z,g));
+B(2.3,.3,5,black,0,.55,0,b);for(const x of[-1.15,1.15]){B(.25,.75,2.6,blue,x,1.05,.05,b);B(.28,.07,2.6,chrome,x,1.45,.05,b);B(.1,.07,.4,chrome,x*1.13,1.2,.3,b)}
+B(2.35,.6,1.45,blue,0,1,-1.95,b);B(2.1,.14,1.3,blue,0,1.36,-1.9,b).rotation.x=-.07;B(2.35,.75,1.2,blue,0,1.08,1.95,b);
+B(1.2,.3,.08,black,0,.98,-2.7,b);for(const y of[.9,1.06])B(1.2,.04,.1,chrome,0,y,-2.71,b);for(const z of[-2.75,2.65])B(2.55,.22,.2,chrome,0,.65,z,b);
+for(const x of[-.85,.85]){S(.2,0xfff6b0,x,1.08,-2.66,b);B(.5,.2,.08,0xff2a2a,x,1.2,2.58,b);S(.14,blue,x*1.6,1.6,-1.05,b)}
+for(const x of[-1.1,1.1])B(.1,.85,.1,chrome,x,1.82,-1.15,b).rotation.x=.3;B(2.3,.1,.1,chrome,0,2.22,-1.03,b);
+const glass=mesh(new T.PlaneGeometry(2.1,.75),0xaee6ff,0,1.82,-1.15,b);glass.rotation.x=.3;Object.assign(glass.material,{transparent:true,opacity:.3,side:T.DoubleSide});
+B(1.1,.2,.8,0x7a3b2a,0,.95,.5,b);B(1.1,1,.2,0x7a3b2a,0,1.45,1.05,b);
+const cw=[];for(const x of[-1.32,1.32])for(const z of[-1.75,1.75]){const st=group(b,x,.65,z),w=group(st,0,0,0);
+torus(w,.45,.19,black,0,0,0).rotation.y=Math.PI/2;cyl(.32,.32,.22,chrome,0,0,0,w,20).rotation.z=Math.PI/2;
+for(let i=0;i<5;i++){const k=i*Math.PI*.4,m=B(.27,.3,.07,0x555a66,0,Math.cos(k)*.16,Math.sin(k)*.16,w);m.rotation.x=k}cyl(.09,.09,.3,0xe4572e,0,0,0,w).rotation.z=Math.PI/2;
+torus(b,.75,.13,blue,x*.95,.65,z,Math.PI).rotation.y=Math.PI/2;cw.push({st,w,front:z<0})}
+const column=group(b,0,1.75,-.55);column.rotation.x=-.35;const helm=group(column,0,0,0);
+torus(helm,.42,.065,black,0,0,0);B(.84,.08,.05,chrome,0,0,0,helm);B(.08,.42,.05,chrome,0,-.21,0,helm);cyl(.1,.1,.1,0xe4572e,0,0,0,helm).rotation.x=Math.PI/2;tube(b,.06,black).position.set(0,1.55,-.8);
+const gas=B(.25,.07,.42,chrome,.3,.68,-1.3,b);
+const driver=[-.3,.3].map(x=>({x,thigh:tube(b,.17,0x35506b),shin:tube(b,.14,0x35506b),shoe:B(.3,.2,.5,0x2b1e4a,x,.8,-1.2,b)}));
+let steer=0;
+function driving(go,dt){helm.rotation.z=-steer;cw.forEach(q=>{if(q.front)q.st.rotation.y=-steer*.4});
+for(const d of driver){const press=d.x>0&&go,foot=V3(d.x,press?.76:.9,press?-1.32:-1.15),hip=V3(d.x,1.15,.4),knee=V3(d.x,1.45,-.4);
+span(d.thigh,hip,knee);span(d.shin,knee,foot);d.shoe.position.copy(foot);d.shoe.rotation.x=press?-.45:-.1}
+gas.rotation.x=go?-.5:-.15;
+arms.forEach((m,n)=>{const i=n?1:-1,hand=V3(i*.42*Math.cos(steer),-i*.42*Math.sin(steer),0).applyAxisAngle(V3(1,0,0),-.35).add(column.position),dir=hand.sub(V3(i*.68,2.2,.4));
+m.scale.y=dir.length()/1.1;m.quaternion.setFromUnitVectors(V3(0,-1,0),dir.normalize())})}
+
+const ell=(g,m,sx,sy,sz,x,y,z)=>{const o=P(g,new T.SphereGeometry(1,24,16),m,x,y,z);o.scale.set(sx,sy,sz);return o};
+const tube2=(g,m,r1,r2,h,x,y,z)=>{const o=P(g,new T.CylinderGeometry(r1,r2,h,16),m,x,y,z);o.rotation.x=Math.PI/2;return o};
+// plane
+ell(c,white,.68,.66,2.5,0,1,-.1);tube2(c,white,.12,.45,1.8,0,1.05,2.2);ell(c,redm,.69,.2,2.35,0,.82,-.1);
+ell(c,win,.5,.42,.8,0,1.5,-.75);ell(c,white,3.7,.1,.72,0,1.05,-.25);ell(c,white,1.35,.07,.42,0,1.15,2.8);
+P(c,new T.BoxGeometry(.1,1.15,.65),redm,0,1.75,2.85).rotation.x=.3;
+for(const x of[-1,1]){ell(c,redm,.45,.13,.6,x*3.45,1.05,-.25);ell(c,std(x<0?0xff2222:0x22ff55),.09,.09,.09,x*3.95,1.05,-.25)}
+tube2(c,dark,.42,.55,.5,0,1,-2.35);
+const bladeGeo=(len,w)=>{const sh=new T.Shape();sh.moveTo(-w*.3,0);sh.quadraticCurveTo(-w,len*.6,-w*.4,len);sh.quadraticCurveTo(0,len*1.06,w*.4,len);sh.quadraticCurveTo(w*.8,len*.5,w*.3,0);return new T.ExtrudeGeometry(sh,{depth:.04,bevelEnabled:false})};
+const blur=(g,r)=>{const o=new T.Mesh(new T.CircleGeometry(r,32),new T.MeshBasicMaterial({color:0x8899aa,transparent:true,opacity:.14,side:T.DoubleSide,depthWrite:false}));g.add(o);return o};
+const prop=group(c,0,1,-2.68);for(let i=0;i<3;i++){const h=group(prop,0,0,0);h.rotation.z=i*Math.PI*2/3;const m=P(h,bladeGeo(1.25,.2),dark);m.rotation.y=.35;P(h,new T.BoxGeometry(.2,.14,.06),std(0xffd23f),0,1.18,0)}
+ell(prop,alloy,.2,.2,.38,0,0,-.05);blur(prop,1.3);
+// helicopter
+const hb=std(0x2f6b4f,.45,.3);ell(d,hb,1.05,.95,1.6,0,1.15,-.1);ell(d,win,.92,.72,.95,0,1.33,-.9);ell(d,white,1.07,.14,1.5,0,.9,-.1);
+tube2(d,hb,.13,.42,3,0,1.35,2.5);P(d,new T.BoxGeometry(.09,1.2,.55),hb,0,1.85,3.95).rotation.x=.3;ell(d,hb,.85,.06,.25,0,1.4,3.4);
+ell(d,dark,.55,.3,.8,0,2.1,.25);P(d,new T.CylinderGeometry(.09,.13,.8,12),alloy,0,2.55,.2);
+for(const x of[-.9,.9]){tube2(d,alloy,.07,.07,3,x,.1,0);ell(d,alloy,.07,.07,.3,x,.14,-1.55).rotation.x=-.5;for(const z of[-.7,.7])P(d,new T.CylinderGeometry(.05,.05,.85,8),alloy,x*.82,.5,z).rotation.z=x*.45}
+const rotor=group(d,0,2.95,.2);for(let i=0;i<4;i++){const h=group(rotor,0,0,0);h.rotation.y=i*Math.PI/2;P(h,new T.BoxGeometry(.14,.08,.6),alloy,0,0,.4);P(h,new T.BoxGeometry(.3,.035,2.9),dark,0,0,2.1).rotation.z=.12;P(h,new T.BoxGeometry(.3,.045,.3),std(0xffd23f),0,0,3.65)}
+P(rotor,new T.SphereGeometry(.2,12,8),alloy);
+
+let owned=0,ride=0,hold=false,popT=0;
+beast.traverse(o=>{if(o.isMesh&&o.castShadow){o.geometry.computeBoundingSphere();o.castShadow=o.geometry.boundingSphere.radius>1.5||Math.abs(o.position.x)<2}});
+const mark=mesh(new T.ConeGeometry(1.4,3,4),0xffe14d,0,0,0,beast);mark.rotation.x=Math.PI;
+const items=["كيكة عيد ميلاد","راديو قديم","قفص عصافير","دوا","لعبة خشب"];
+let job=null,money=0,done=0,msg="روح لمكتب البريد الأحمر",t=0,playing=false,yaw=0,vx=0,vz=0,vy=0,jx=0,jy=0,wantJump=false,weight=0;
+const p=me.position,keys={};
+onkeydown=e=>{keys[e.code]=1;if(e.code=="Space"){wantJump=true;e.preventDefault()}};onkeyup=e=>keys[e.code]=0;
+let pitch=.53,lastY=0,joyId=null,dragId=null,lastX=0;
+const joy=$("joy"),knob=$("knob");
+function move(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jy=y;knob.style.transform=`translate(${x*35}px,${y*35}px)`}
+joy.onpointerdown=e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);move(e)};
+joy.onpointermove=e=>{if(e.pointerId===joyId)move(e)};
+joy.onpointerup=joy.onpointercancel=()=>{joyId=null;jx=jy=0;knob.style.transform=""};
+$("jump").onpointerdown=()=>wantJump=true;
+ren.domElement.onpointerdown=e=>{dragId=e.pointerId;lastX=e.clientX;lastY=e.clientY};
+onpointermove=e=>{if(e.pointerId===dragId){yaw-=(e.clientX-lastX)*.008;lastX=e.clientX;pitch=Math.max(-.8,Math.min(1.3,pitch+(e.clientY-lastY)*.006));lastY=e.clientY}};
+onpointerup=onpointercancel=e=>{if(e.pointerId===dragId)dragId=null};
+$("go").onclick=()=>{$("start").style.display="none";playing=true};
+try{const v=JSON.parse(localStorage.getItem("city"));if(v){money=v.money|0;done=v.done|0;owned=Math.min(4,v.owned|0);ride=Math.min(owned,v.ride|0)}}catch(e){}
+const save=()=>{try{localStorage.setItem("city",JSON.stringify({money,done,owned,ride}))}catch(e){}};
+function shop(){const el=$("shop");el.innerHTML=`معاك ${money} جنيه`;
+const add=(t,off,fn)=>{const q=document.createElement("button");q.textContent=t;q.disabled=off;q.onclick=fn;el.append(q)};
+add("امشي على رجلك (سرعة 12)",ride==0,()=>{ride=0;save();shop()});
+V.forEach((v,i)=>{const has=i<owned&&!(i==1&&X.nocar);add(has?`اركب ${v.n}: سرعة ${v.sp}، أجرة ×${v.m}`:`اشتري ${v.n} ${v.price} جنيه: سرعة ${v.sp}، أجرة ×${v.m}`,has?ride==i+1:(i==1&&X.nocar?money<v.price:i>owned||money<v.price),()=>{if(!has){money-=v.price;if(i==1&&X.nocar){X.nocar=0;keep()}if(i>=owned)owned++}ride=i+1;save();shop()})});
+add("اقفل",false,()=>el.style.display="none")}
+$("jump").addEventListener("pointerdown",()=>hold=true);addEventListener("pointerup",()=>hold=false);addEventListener("pointercancel",()=>hold=false);
+const atDoor=()=>job&&Math.abs(p.y)<1&&Math.hypot(p.x-job.h.x-job.h.f*5,p.z-job.h.z)<11;
+const atShop=()=>Math.abs(p.y)<1&&Math.hypot(p.x,p.z-19)<5;
+const near=()=>Math.abs(p.y)<1&&Math.hypot(p.x,p.z+1)<8;
+$("task").onclick=()=>{if(atShop()&&!atDoor()){shop();$("shop").style.display="block";return}if(job){if(!atDoor())return;const pay=Math.round(job.pay*(ride?V[ride-1].m:1));money+=pay;done++;weight=Math.max(-3,Math.min(3,weight+Math.sign(job.h.x)));msg="روح لمكان المهام وخد طرد جديد";
+$("pop").innerHTML=`🎉 مكافأة!<br>كسبت ${pay} جنيه`;$("pop").style.display="block";popT=2.5;job=null;save();return}const h=houses[R()*houses.length|0],item=items[R()*items.length|0];
+label(h.name,h.no);job={h,item,pay:20+Math.round(Math.hypot(h.x,h.z))};msg=`وصّل الطرد (${item}) للبيت رقم ${h.no} إلى ${h.name}. الأجرة ${job.pay} جنيه`};
+let last=performance.now(),walk=0;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.04);last=now;
+if(playing){t+=dt;
+beast.rotation.z=Math.abs(p.x)>85||Math.abs(p.z)>136||p.y<-2?0:Math.sin(t*.4)*.025-weight*.006;
+let ix=jx+(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),iz=jy+(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+const l=Math.max(1,Math.hypot(ix,iz)),c=Math.cos(yaw),n=Math.sin(yaw),k=Math.min(1,dt*9);ix/=l;iz/=l;
+const sp=ride?V[ride-1].sp:12,air=ride>2;let tx=(ix*c+iz*n)*sp,tz=(iz*c-ix*n)*sp;
+if(ride==3&&p.y>2&&!ix&&!iz){tx=-Math.sin(me.rotation.y)*12;tz=-Math.cos(me.rotation.y)*12}
+vx+=(tx-vx)*k;vz+=(tz-vz)*k;if(window.wreck||window.sit)vx=vz=0;
+let nx=Math.max(-280,Math.min(280,p.x+vx*dt)),nz=Math.max(-280,Math.min(280,p.z+vz*dt)),floor=Math.abs(nx)<85&&Math.abs(nz)<136&&p.y>-1?0:-34,hit=false;
+for(const h of houses)if(p.y>-2&&p.y<h.h+.2&&Math.abs(nx-h.x)<4.6&&Math.abs(nz-h.z)<4.6){hit=true;nx=p.x;nz=p.z}
+if(p.y>-2&&p.y<4&&Math.abs(nx)<3.5&&(Math.abs(nz+4)<2.6||Math.abs(nz-16)<2.6))nz=p.z,nx=p.x;
+if(hit&&window.crashHouse){crashHouse()}
+p.x=nx;p.z=nz;
+if(air){vy=hold||keys.Space?9:-4;p.y=Math.min(25,p.y+vy*dt)}else{if(wantJump&&p.y<=floor+.05)vy=15;vy-=25*dt;p.y+=vy*dt}wantJump=false;if(p.y<floor){p.y=floor;vy=0}
+const speed=Math.hypot(vx,vz);if(speed>1){const a=Math.atan2(-vx,-vz);const diff=Math.atan2(Math.sin(a-me.rotation.y),Math.cos(a-me.rotation.y));me.rotation.y+=diff*(ride==2?Math.min(1,dt*3.5):k);steer+=(Math.max(-1.3,Math.min(1.3,-diff*2.2))-steer)*Math.min(1,dt*8)}
+walk+=speed*dt*.8;const sw=ride?0:Math.sin(walk)*Math.min(1,speed/10)*.8;
+feet.forEach((f,i)=>f.rotation.x=i?sw:-sw);arms.forEach((a,i)=>a.rotation.x=i?-sw:sw);
+desert.forEach(d=>{d.position.z+=dt*7;if(d.position.z>160)d.position.z=-160});
+legs.forEach((g,i)=>g.rotation.x=Math.sin(t*1.6+(i==1||i==2?Math.PI:0))*.18);
+$("hud").innerHTML=`💰 ${money} جنيه ، التوصيلات ${done} ، السرعة ${Math.round(Math.hypot(vx,vz))}<br>${msg}`;
+const show=atShop()||(job?atDoor():near());$("task").style.display=show?"block":"none";$("task").textContent=job&&atDoor()?"توصيل الطرد":atShop()?"افتح المتجر":"مهمة جديدة";if(!atShop())$("shop").style.display="none";
+$("jump").textContent=ride>2?"طلوع":"نط";if(popT>0&&(popT-=dt)<=0)$("pop").style.display="none";}
+const bike=ride==1,car=ride==2,v=Math.hypot(vx,vz);feet.forEach(f=>f.visible=!bike&&!car);hero.position.z=car?.4:0;
+if(!car)arms.forEach(m=>{m.scale.y=1;m.rotation.y=m.rotation.z=0});
+if(car){cw.forEach(q=>q.w.rotation.x-=v*dt/.64);steer*=playing&&v>1?1:.9;driving(!!(jx||jy||keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight),dt)}if(bike){spin.forEach(w=>w.rotation.x-=v*dt/.65);crank+=v*dt*.4;pedalling();arms.forEach(m=>m.rotation.x=1.05)}
+pack.visible=!!job;rides.forEach((g,i)=>g.visible=ride==i+1);hero.position.y=[0,.35,0,.6,.7][ride];prop.rotation.z=t*30;rotor.rotation.y=t*25;mark.visible=!!job;if(job)mark.position.set(job.h.x,job.h.h+12.5+Math.sin(t*4),job.h.z);
+const w=new T.Vector3();me.getWorldPosition(w);
+const q=Math.max(pitch,-.1),far=13*Math.cos(q);cam.position.set(w.x+Math.sin(yaw)*far,w.y+2.5+13*Math.sin(q),w.z+Math.cos(yaw)*far);cam.lookAt(w.x,w.y+2.5+Math.max(0,-pitch)*16,w.z);ren.render(scene,cam)}
+spin.forEach(w=>{w.clear();tyre(w,.56,.09,12)});
+cw.forEach(q=>{q.w.clear();tyre(q.w,.45,.2,5)});
+for(const x of[-1.29,1.29]){for(const z of[-.55,.75])P(b,new T.BoxGeometry(.04,.55,.03),dark,x,1.05,z);P(b,new T.BoxGeometry(.06,.07,.25),alloy,x,1.22,.5)}
+P(a,new T.SphereGeometry(.14,12,8),std(0xfff6b0,.2,.2),0,1.7,-.98);P(a,new T.CylinderGeometry(.2,.2,.05,20),alloy,.1,.65,.1).rotation.z=Math.PI/2;
+requestAnimationFrame(loop);
+</script>
+<style>
+#bar{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 150px);display:grid;gap:8px}
+#bar button,#ward button,#start button{font:20px Lalezar,Tahoma,sans-serif;border:3px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);padding:4px 12px;margin:3px}
+#ward{display:none;position:fixed;inset:12% 6%;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;text-align:center;padding:10px;z-index:6}
+#start{z-index:7;overflow:auto}#code{direction:ltr;width:220px}
+</style>
+<div id="bar"><button id="menu">القايمة</button><button id="wbtn">الدولاب</button></div><div id="ward"></div>
+<script>
+let X={o:0,h:0,c:0,own:[0],snd:1,lit:100};
+try{Object.assign(X,JSON.parse(localStorage.getItem("cityx")))}catch(e){}
+const keep=()=>{try{localStorage.setItem("cityx",JSON.stringify(X))}catch(e){}};
+// الصوت
+let ac;function beep(f,d=.12,v=.08){if(!X.snd||!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type="triangle";g.gain.value=v;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+let note=0;setInterval(()=>{if(playing)beep([262,330,392,330,294,349,440,349][note++%8],.3,.03)},360);
+$("go").addEventListener("click",()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()});
+// الإعدادات وكود الحفظ
+const menu=$("start");menu.insertAdjacentHTML("beforeend",'<div><button id="snd"></button><br>الإضاءة <input id="lit" type="range" min="50" max="160"><br><input id="code" placeholder="save code"><br><button id="exp">طلّع كود الحفظ</button><button id="imp">استرجع من الكود</button></div>');
+const apply=()=>{$("snd").textContent=X.snd?"الصوت: شغال":"الصوت: مقفول";ren.domElement.style.filter=`brightness(${X.lit}%)`;$("lit").value=X.lit;keep()};
+$("snd").onclick=()=>{X.snd^=1;apply()};$("lit").oninput=e=>{X.lit=+e.target.value;apply()};
+$("exp").onclick=()=>{$("code").value=btoa(JSON.stringify([money,done,owned,ride,X]));$("code").select()};
+$("imp").onclick=()=>{try{const a=JSON.parse(atob($("code").value.trim()));[money,done,owned,ride]=a.map(Number);X=Object.assign(X,a[4]);save();apply();dress();$("code").value="تم ✓"}catch(e){$("code").value="كود غلط"}};
+$("menu").onclick=()=>{playing=false;menu.style.display="grid";$("go").textContent="كمّل اللعب"};
+// الهدوم والشعر
+const hex=c=>"#"+c.toString(16).padStart(6,"0"),parts={s:[],p:[],cap:[],hair:[]};
+hero.parent.traverse(m=>{if(!m.isMesh)return;const c=m.material.color&&m.material.color.getHex(),q=m.geometry.parameters;if(c==0xe4572e)parts.s.push(m);if(c==0x35506b)parts.p.push(m);if(c==0x1f8fff&&m.parent==hero)parts.cap.push(m);if(c==0x3a2418&&(q.radius==.57||q.width==.9))parts.hair.push(m)});
+const fits=[["العادي",0xe4572e,0x35506b,0],["رياضي",0x2eb872,0x222233,60],["بحّار",0x1f8fff,0xfff4dc,150],["نينجا",0x22222a,0x17171d,300],["ملكي",0x8e44ad,0xf6c945,600],["دهبي",0xffd23f,0x8a5a44,1200]];
+const styles=["قصير","سبايكي","طويل","كيرلي"],colors=[0x3a2418,0x111111,0xd9a441,0xb5452f];
+const hairs=[1,2,3].map(()=>group(hero,0,0,0));
+for(let i=0;i<9;i++)cyl(0,.14,.45,0,(i%3-1)*.28,3.65,((i/3|0)-1)*.28,hairs[0]);
+B(1,1,.3,0,0,2.75,.45,hairs[1]);S(.6,0,0,3.15,.08,hairs[1]);
+for(let i=0;i<14;i++)S(.3,0,Math.cos(i*.9)*.45,3.25+(i%3)*.17,Math.sin(i*.9)*.4+.12,hairs[2]);
+function dress(){const f=fits[X.o]||fits[0];parts.s.forEach(m=>m.material.color.setHex(f[1]));parts.p.forEach(m=>m.material.color.setHex(f[2]));parts.cap.forEach(m=>{m.material.color.setHex(X.o?f[1]:0x1f8fff);m.visible=X.h==0});
+parts.hair.forEach(m=>m.visible=X.h==0);hairs.forEach((g,i)=>{g.visible=X.h==i+1});[...parts.hair,...hairs.flatMap(g=>g.children)].forEach(m=>m.material.color.setHex(colors[X.c]))}
+function wardrobe(){const w=$("ward");w.style.display="block";w.innerHTML=`معاك ${money} جنيه<br>`;
+const add=(html,fn)=>{const b=document.createElement("button");b.innerHTML=html;b.onclick=()=>{fn();dress();keep();if(w.style.display!="none")wardrobe()};w.append(b)};
+fits.forEach((f,i)=>add(`<svg width="60" height="70" viewBox="0 0 60 70"><path d="M15 4h30l13 14-9 8-5-5v22H16V21l-5 5-9-8z" fill="${hex(f[1])}" stroke="#2b1e4a" stroke-width="2"/><path d="M16 44h28l2 24H34l-4-14-4 14H14z" fill="${hex(f[2])}" stroke="#2b1e4a" stroke-width="2"/></svg><br>${f[0]} ${X.own.includes(i)?(X.o==i?"✓":""):f[3]+" جنيه"}`,()=>{if(!X.own.includes(i)){if(money<f[3])return;money-=f[3];X.own.push(i);save()}X.o=i}));
+w.append(document.createElement("hr"));styles.forEach((n,i)=>add(n+(X.h==i?" ✓":""),()=>X.h=i));w.append(document.createElement("br"));
+colors.forEach((c,i)=>add(`<span style="display:inline-block;width:28px;height:28px;border-radius:50%;background:${hex(c)}"></span>`,()=>X.c=i));
+add("<br>اقفل",()=>w.style.display="none")}
+$("wbtn").onclick=wardrobe;if(X.nocar&&ride==2)ride=0;dress();apply();
+// المراحل والعوائق
+const lvl=()=>1+(done/3|0),obs=[];let left=0,lives=3,hurt=0;
+for(let i=0;i<40;i++){const g=group(beast,0,1,0),r=cyl(1,1,2,i%2?0x9a5b2e:0xc0392b,0,0,0,g);r.rotation.z=Math.PI/2;for(const x of[-.7,.7])cyl(1.08,1.08,.15,0x222233,x,0,0,g).rotation.z=Math.PI/2;
+const along=i%3==0,line=along?XS[i%7]:ZS[i%9];obs.push({g,r:g,along,line,pos:R()*160-80,v:(R()<.5?-1:1)*(8+R()*6)})}
+const fail=why=>{job=null;money=Math.max(0,money-30);msg=why+" خسرت 30 جنيه";beep(110,.6,.2);save()};
+const take=$("task").onclick;$("task").onclick=e=>{const had=job,d=done;take(e);if(!had&&job){lives=3;left=Math.max(16,Math.hypot(job.h.x,job.h.z)/(ride?V[ride-1].sp:12)*2.4+12-lvl()*2)}if(done>d){beep(880,.3,.15);if(done%3==0){msg=`🏆 المرحلة ${lvl()}! العوائق زادت`;money+=50*lvl();save()}}};
+var wreck=false;const FIX=100;document.body.insertAdjacentHTML("beforeend",'<div id="mech" style="display:none;position:fixed;inset:0;z-index:6;background:#0004;align-items:flex-end;justify-content:center"><div style="background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:14px;margin:0 12px 40px;text-align:center;font:22px Lalezar,Tahoma"><p></p><button id="fix" style="font:22px Lalezar,Tahoma;background:var(--hot);color:#fff;border:0;border-radius:8px;padding:8px 20px"></button></div></div>');
+function crash(){wreck=true;const m=$("mech"),can=money>=FIX;m.style.display="flex";beep(80,.9,.3);
+m.querySelector("p").textContent=can?`العربية اتقلبت! لازم تطلب ميكانيكي وتدفع له ${FIX} جنيه`:`العربية اتقلبت ومعكش ${FIX} جنيه للميكانيكي. العربية اتاخدت منك، ولازم تشتريها من جديد`;$("fix").textContent=can?"اطلب ميكانيكي":"ماشي";
+if(!can){X.nocar=1;keep();save()}
+$("fix").onclick=()=>{if(can){money-=FIX}else ride=0;wreck=false;hurt=2;b.rotation.z=0;b.position.y=0;hero.position.x=0;m.style.display="none";save()}}
+// أنيميشن الطيران والوحش
+const puffs=[...Array(16)].map(()=>{const m=ball(.35,0xffffff,0,-99,0,beast);return m});let pi=0,clock=0,prev=performance.now();
+const trotor=group(d,.3,1.5,3.95);for(let i=0;i<4;i++){const h=group(trotor,0,0,0);h.rotation.x=i*Math.PI/2;P(h,new T.BoxGeometry(.04,.75,.14),dark,0,.4,0);P(h,new T.BoxGeometry(.045,.14,.15),white,0,.72,0)}
+ell(trotor,alloy,.12,.1,.1,0,0,0);const disc=blur(rotor,3.8);disc.rotation.x=Math.PI/2;
+const blink=S(.14,0xff2222,0,2.5,3.95,d);
+for(let z=-80;z<=80;z+=16)for(const x of[-86,86])cyl(0,2.2,5,0xf2e3c0,x,1,z,beast).rotation.z=x<0?.9:-.9;
+const lids=[-8,8].map(x=>S(3.2,0x3d6f69,x,3,-162.2,beast)),ears=[-1,1].map(i=>{const e=B(12,.8,9,0x3d6f69,i*22,2,-145,beast);return e});
+for(const i of[-1,1])cyl(0,3,16,0xfff4dc,i*11,15,-149,beast).rotation.z=-i*.5;B(16,1.4,1,0x2b1e4a,0,-10,-163.5,beast);
+function extra(now){requestAnimationFrame(extra);const dt=Math.min((now-prev)/1000,.04);prev=now;if(!playing)return;clock+=dt;hurt-=dt;
+lids.forEach(l=>l.scale.y=clock%4<.18?1:.01);ears.forEach((e,i)=>e.rotation.z=(i?1:-1)*Math.sin(clock*2)*.25);
+const n=Math.min(40,10+lvl()*5);obs.forEach((o,i)=>{o.g.visible=i<n;if(i>=n)return;const lim=o.along?131:80;o.pos+=o.v*(1+lvl()*.12)*dt;if(Math.abs(o.pos)>lim)o.pos=-Math.sign(o.pos)*lim;
+o.g.position.set(o.along?o.line:o.pos,1,o.along?o.pos:o.line);o.g.rotation.y=o.along?0:Math.PI/2;o.g.children.forEach(c=>c.rotation.x+=o.v*dt)
+;if(!wreck&&hurt<0&&p.y>-2&&p.y<2.2&&Math.hypot(p.x-o.g.position.x,p.z-o.g.position.z)<1.8){hurt=1.2;vx=(p.x-o.g.position.x)*25;vz=(p.z-o.g.position.z)*25;p.y+=.2;vy=8;beep(150,.3,.2);if(job&&--lives<=0)fail("الطرد اتكسر!");if(ride==2)crash()}});
+if(wreck){b.rotation.z=Math.PI;b.position.y=2.4;hero.position.set(3.2,0,0);feet.forEach(f=>f.visible=true);arms.forEach(m=>{m.rotation.set(0,0,0);m.scale.y=1})}
+if(job&&!wreck&&(left-=dt)<=0)fail("الوقت خلص!");
+c.rotation.z=-steer*.45;c.rotation.x=ride==3&&p.y>1?vy*.03:0;d.rotation.x=-Math.min(.3,Math.hypot(vx,vz)/150);d.rotation.z=-steer*.25;d.position.y=ride==4&&p.y>1?Math.sin(clock*5)*.2:0;
+trotor.rotation.x=clock*35;blink.visible=clock%.8<.4;
+if(ride>2&&p.y>1.5&&(pi+=dt*20)){const m=puffs[(pi|0)%16];if(m.userData.k!=(pi|0)){m.userData.k=pi|0;m.position.set(p.x+Math.sin(me.rotation.y)*3,p.y+.8,p.z+Math.cos(me.rotation.y)*3);m.scale.setScalar(.4)}}
+puffs.forEach(m=>{m.scale.multiplyScalar(1+dt*1.5);m.visible=m.scale.x<1.8});
+$("hud").innerHTML+=`<br>المرحلة ${lvl()}`+(job?` ، الوقت ${Math.ceil(left)} ، الطرد ${"❤".repeat(lives)}`:"")}
+requestAnimationFrame(extra);
+</script>
+<script>
+// خارج Claude: اتصال مباشر بين الجهازين بالكود
+if(!window.claude)window.claude={use:()=>new Promise(res=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js";sc.onerror=()=>res(null);
+sc.onload=()=>{const ID="citycarrier-",pr=new Peer(ID+X.code),conns=new Map();let mine={},cb=()=>{};
+const add=c=>{c.on("data",d=>{conns.set(c.peer,{c,o:{sameTab:false,presence:d||{}}});cb()});c.on("close",()=>{const v=conns.get(c.peer);if(v&&v.c===c){conns.delete(c.peer);cb()}})};
+pr.on("connection",add);pr.on("error",e=>{if(e.type=="unavailable-id"){X.code=String(1000+Math.random()*9000|0);keep();msg="الكود اتغير، اقفل اللعبة وافتحها تاني"}});
+const tried=new Map();setInterval(()=>{if(pr.destroyed)return;if(pr.disconnected){pr.reconnect();return}const v=$("find").value.trim(),id=ID+v;
+if(!pr.open||!/^\d{4}$/.test(v)||v==X.code||conns.has(id))return;const old=tried.get(id);if(old&&Date.now()-old.t<8000)return;if(old)old.c.close();
+const c=pr.connect(id);if(c){tried.set(id,{c,t:Date.now()});add(c);c.on("open",()=>c.send(mine))}},1000);
+pr.on("open",()=>res({presence:q=>{mine=Object.assign({},mine,q);conns.forEach(v=>v.c.open&&v.c.send(mine));return Promise.resolve()},peers:()=>[...conns.values()].map(v=>v.o),onPeers:h=>{cb=h}}))};
+document.head.append(sc)})};
+</script>
+<script>
+var sit=false;
+// كرسي ورا لكل مركبة
+const SEAT=[[1.15,1.05],[1.7,1.2],[1.35,1.15],[1.4,1.2]];
+rides.forEach((g,i)=>{const [z,y]=SEAT[i];B(.85,.2,.7,0x7a3b2a,0,y,z,g);B(.85,.75,.15,0x7a3b2a,0,y+.45,z+.4,g)});
+$("start").insertAdjacentHTML("beforeend",'<div><button id="solo">العب لوحدك</button><button id="two">العب باتنين</button><div id="duo" style="display:none"><input id="nm" maxlength="14" placeholder="اسمك"><p id="myc"></p><input id="find" placeholder="اكتب كود صاحبك"><div id="list"></div></div></div>');
+let room=null,duo=false,want="",mate=null,ghost=null,cur="",doneId=0;
+if(!X.code){X.code=String(1000+Math.random()*9000|0);keep()}
+$("nm").value=X.name||"";
+const me2=()=>{X.name=$("nm").value.trim();keep();$("myc").textContent=`كودك: ${X.code}`};
+$("nm").oninput=()=>{me2();list()};$("find").oninput=()=>list();
+$("solo").onclick=()=>{duo=false;want="";mate=null;$("duo").style.display="none";$("go").click()};
+$("two").onclick=()=>{duo=true;me2();$("duo").style.display="block";list()};
+let shown="";
+function list(){if(!duo)return;const box=$("list");
+if(!room){box.textContent="بنجهز الاتصال، استنى ثواني…";shown="";return}
+const q=$("find").value.trim(),all=room.peers().filter(o=>!o.sameTab&&o.presence.duo&&o.presence.code);
+const rows=all.filter(o=>o.presence.want==X.code||(q&&(String(o.presence.n).includes(q)||o.presence.code==q)));
+const key=rows.map(o=>[o.presence.code,o.presence.n,o.presence.want==X.code]).join()+want+q;if(key==shown)return;shown=key;
+box.textContent=rows.length?"":q?"بدوّر على صاحبك… سيبوا اللعبة مفتوحة انتوا الاتنين. لو طوّل، جرّبوا نفس الواي فاي":"";
+rows.forEach(o=>{const b=document.createElement("button"),c=String(o.presence.code),inv=o.presence.want==X.code;
+b.textContent=(inv?"اقبل والعب مع ":want==c?"مستني رد ":"أضف ")+String(o.presence.n||c).slice(0,14);b.onclick=()=>{want=c;shown="";list()};box.append(b)})}
+if(window.claude&&claude.use)claude.use("room").then(r=>{room=r;if(r)r.onPeers(()=>list(),()=>{room=null})});
+// شخصية صاحبك
+function makeGhost(){const g=group(beast,0,0,0),h=hero.clone(true);g.add(h);h.position.set(0,0,0);h.visible=true;h.traverse(m=>{if(m.isMesh){m.material=Array.isArray(m.material)?m.material:m.material.clone();if(m.material.color&&m.material.color.getHex()==hero.children[0].material.color.getHex())m.material.color.setHex(0x2eb872)}});
+const rs=rides.map(v=>{const c=v.clone(true);c.visible=false;g.add(c);return c});return{g,h,rs}}
+const num=(v,l)=>Math.max(-l,Math.min(l,Number(v)||0));
+// زرار الركوب ورا
+document.body.insertAdjacentHTML("beforeend",'<button id="hop" style="display:none;position:fixed;right:24px;bottom:130px;font:22px Lalezar,Tahoma;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:6px 14px"></button>');
+let friend=null;
+$("hop").onclick=()=>{if(sit){sit=false;p.x+=3;p.y=0}else{sit=true;ride=0}};
+const prevTask=$("task").onclick;
+$("task").onclick=e=>{if(!friend)return prevTask(e);if(atShop()&&!atDoor())return prevTask(e);if(job){if(!job.co)prevTask(e);return}
+const i=Math.random()*houses.length|0,id=Date.now();adopt({id,i})};
+function adopt(j){const h=houses[j.i];if(!h)return;cur=j;const pay=2*(20+Math.round(Math.hypot(h.x,h.z)));label(h.name,h.no);job={h,item:"طرد تقيل",pay,co:true,id:j.id};lives=3;left=999}
+let sent=0;
+function duoLoop(now){requestAnimationFrame(duoLoop);
+if(room&&now-sent>100){sent=now;room.presence({duo,n:(X.name||"لاعب").slice(0,14),code:X.code,want,x:p.x,y:p.y,z:p.z,a:me.rotation.y,r:ride,s:sit,g:X.girl?1:0,m:money,job:job&&job.co?{id:job.id,i:houses.indexOf(job.h)}:cur||null}).catch(()=>{});list()}
+friend=duo&&room&&want?room.peers().find(o=>!o.sameTab&&o.presence.code==want&&o.presence.want==X.code&&o.presence.duo):null;
+if(friend&&mate!==want){mate=want;if($("start").style.display!="none")$("go").click()}
+if(!friend){if(ghost)ghost.g.visible=false;if(job&&job.co){job=null;msg="صاحبك خرج"}sit=false;mate=null;$("hop").style.display="none";return}
+const f=friend.presence;ghost=ghost||makeGhost();ghost.g.visible=true;
+const fx=num(f.x,280),fy=num(f.y,40),fz=num(f.z,280),fa=num(f.a,7),fr=num(f.r,4)|0;
+ghost.g.position.lerp(V3(fx,fy,fz),.3);ghost.g.rotation.y=fa;ghost.rs.forEach((v,i)=>v.visible=fr==i+1);
+ghost.h.position.set(0,[0,.35,0,.6,.7][fr]||0,0);ghost.h.traverse(o=>{if(o.name=="girl")o.visible=!!f.g;if(o.name=="boy")o.visible=!f.g});
+if(f.s&&ride){const [z,y]=SEAT[ride-1];ghost.g.position.set(p.x+Math.sin(me.rotation.y)*z,p.y,p.z+Math.cos(me.rotation.y)*z);ghost.h.position.y=y-1}
+if(sit){if(!fr)sit=false;else{const [z,y]=SEAT[fr-1],g=ghost.g.position;p.set(g.x+Math.sin(fa)*z,g.y,g.z+Math.cos(fa)*z);me.rotation.y=fa;hero.position.set(0,y-1,0)}}
+const near2=Math.hypot(p.x-fx,p.z-fz)<9;$("hop").style.display=sit||(fr&&near2&&!f.s)?"block":"none";$("hop").textContent=sit?"انزل":"اركب ورا";
+const j=f.job;if(!job&&j&&Number(j.id)>doneId&&(!cur||Number(j.id)>cur.id))adopt({id:Number(j.id),i:num(j.i,999)|0});
+if(job&&job.co){doneId=job.id;const h=job.h,at=(x,z)=>Math.hypot(x-h.x-h.f*5,z-h.z)<11;
+if(at(p.x,p.z)&&at(fx,fz)){money+=job.pay;done++;msg="برافو! وصلتوه سوا";$("pop").innerHTML=`🎉 مهمة جماعية!<br>كل واحد كسب ${job.pay} جنيه`;$("pop").style.display="block";popT=3;job=null;save()}}
+if(playing){if(!job||job.co)$("task").textContent=atShop()?"افتح المتجر":"مهمة جماعية";if(job&&job.co&&!atShop())$("task").style.display="none";
+const el=document.createElement("div");el.textContent=`صاحبك: ${String(f.n).slice(0,14)} ، فلوسه ${num(f.m,1e7)}`+(job&&job.co?` ، وصّلوا مع بعض للبيت ${job.h.no} (${job.h.name})`:"");$("hud").append(el)}}
+requestAnimationFrame(duoLoop);
+</script>
+<script>
+// تخفيف: دمج الأجسام الثابتة في أقل عدد رسمات
+{const skip=new Set([me,mark,...legs,...lids,...ears,...puffs,...obs.map(o=>o.g)]),buckets=new Map(),gone=[];
+beast.updateMatrixWorld(true);const inv=beast.matrixWorld.clone().invert();
+beast.children.forEach(top=>{if(skip.has(top))return;top.traverse(o=>{const m=o.material;if(!o.isMesh||Array.isArray(m)||m.transparent)return;
+const key=[m.type,m.color.getHex(),m.map&&m.map.uuid,o.castShadow,o.receiveShadow].join();if(!buckets.has(key))buckets.set(key,{m,cast:o.castShadow,rec:o.receiveShadow,pos:[],nor:[],uv:[]});
+const b=buckets.get(key),g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(inv.clone().multiply(o.matrixWorld));
+for(const [n,k] of[["position","pos"],["normal","nor"],["uv","uv"]]){const a=g.attributes[n].array;for(let i=0;i<a.length;i++)b[k].push(a[i])}g.dispose();gone.push(o)})});
+gone.forEach(o=>o.parent.remove(o));
+buckets.forEach(b=>{const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(b.pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(b.nor,3));g.setAttribute("uv",new T.Float32BufferAttribute(b.uv,2));
+const x=new T.Mesh(g,b.m);x.castShadow=b.cast;x.receiveShadow=b.rec;beast.add(x)})}
+if(matchMedia("(pointer:coarse)").matches){ren.shadowMap.enabled=false;sun.castShadow=false;ren.setPixelRatio(1);size();desert.forEach((d,i)=>d.visible=i%3==0)}
+</script>
+<style>@media(max-height:500px){#hud{font-size:13px;line-height:1.35}#bar{top:90px;display:flex}}</style>
+<script>
+// خبط البيوت
+var push=0;const FINE=50;
+document.body.insertAdjacentHTML("beforeend",'<div id="hit" style="display:none;position:fixed;inset:0;z-index:8;background:#0006;align-items:center;justify-content:center"><div style="background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:14px;margin:12px;text-align:center;font:22px Lalezar,Tahoma"><p id="htxt"></p><button id="hpay" style="font:22px Lalezar,Tahoma;background:var(--hot);color:#fff;border:0;border-radius:8px;padding:8px 16px;margin:4px"></button><button id="hreset" style="font:22px Lalezar,Tahoma;border:3px solid var(--ink);border-radius:8px;padding:6px 16px;margin:4px">ابدأ من الأول</button></div></div>');
+function crashHouse(){if(!playing)return;playing=false;vx=vz=0;jx=jy=0;for(const k in keys)keys[k]=0;beep(80,.8,.3);const can=money>=FINE;
+$("htxt").textContent=can?`لمست بيت! لازم تدفع تعويض ${FINE} جنيه`:`لمست بيت ومعكش ${FINE} جنيه. كل حاجة اتاخدت منك: الفلوس والمركبات والهدوم`;
+$("hpay").textContent=can?`ادفع ${FINE} جنيه`:"ماشي";$("hreset").style.display="none";$("hit").style.display="flex"}
+const back=()=>{p.x=XS.reduce((m,q)=>Math.abs(q-p.x)<Math.abs(m-p.x)?q:m);p.y=0;vx=vz=vy=0;$("hit").style.display="none";playing=true;save();keep()};
+$("hpay").onclick=()=>{if(money>=FINE)money-=FINE;else{money=owned=ride=0;job=null;sit=false;X.own=[0];X.o=0;X.nocar=0;dress();msg="كل حاجة اتاخدت منك. ابدأ من جديد"}back()};
+// شخصية البنت
+const girl=group(hero,0,0,0);girl.name="girl";
+const skirt=cyl(.36,.78,.75,0xe8558a,0,1.02,0,girl,18),hairC=0x3a2418,pink=0xff5fa2;
+const gh=[S(.6,hairC,0,3.08,.14,girl),B(.95,.8,.28,hairC,0,2.75,.45,girl),B(.9,.17,.4,hairC,0,3.45,-.28,girl)];
+const tail2=group(girl,0,3.35,.6);[[0,0,.28],[-.28,.18,.25],[-.62,.28,.2],[-.92,.32,.14]].forEach(q=>gh.push(S(q[2],hairC,0,q[0],q[1],tail2)));
+for(const i of[-1,1]){mesh(new T.ConeGeometry(.17,.3,8),pink,i*.17,3.66,.2,girl).rotation.z=i*Math.PI/2;box(.2,.035,.05,0x17171d,i*.21,3.12,-.6,girl).rotation.z=i*.25;S(.07,0xffd23f,i*.58,2.78,0,girl)}
+S(.09,pink,0,3.66,.2,girl);box(.2,.07,.05,0xd9486a,0,2.66,-.54,girl);
+[...parts.cap,...parts.hair,...hairs].forEach(o=>o.name="boy");
+const boyDress=dress;dress=function(){boyDress();girl.visible=!!X.girl;skirt.material.color.setHex((fits[X.o]||fits[0])[1]);gh.forEach(m=>m.material.color.setHex(colors[X.c]));if(X.girl)[...parts.cap,...parts.hair,...hairs].forEach(o=>o.visible=false)};
+$("start").insertAdjacentHTML("beforeend",'<div><button id="gender"></button></div>');
+const gtxt=()=>$("gender").textContent=X.girl?"الشخصية: بنت (دوس للتغيير)":"الشخصية: ولد (دوس للتغيير)";
+$("gender").onclick=()=>{X.girl=X.girl?0:1;dress();keep();gtxt()};gtxt();dress();
+// أنيميشن المركبات
+spin.forEach(w=>{for(const s of[-1,1]){box(.08,.18,.08,0xff8c1a,0,s*.4,0,w);box(.08,.08,.18,0x1fd0ff,0,0,s*.4,w)}});
+const gear=[[-.8,-1.2],[.8,-1.2],[0,1.7]].map(([x,z])=>{const g=group(c,x,.25,z);tyre(g,.2,.09,5);B(.08,.5,.08,0x888899,x,.5,z,c);return g});
+const smoke=[...Array(10)].map(()=>{const m=ball(.22,0x999999,0,-99,0,beast);m.scale.setScalar(9);return m});let si=0,st=0,tt=0,was=performance.now();
+function anim(now){requestAnimationFrame(anim);const dt=Math.min((now-was)/1000,.04);was=now;if(!playing)return;tt+=dt;const v=Math.hypot(vx,vz),go=Math.min(1,v/10);
+a.rotation.z=steer*-.25*go;
+if(!wreck){b.rotation.z=steer*.07*go;b.position.y=ride==2?Math.abs(Math.sin(tt*18))*.05*go+Math.sin(tt*40)*.008:0}
+c.position.y=ride==3&&p.y<.5?Math.abs(Math.sin(tt*22))*.05*go:0;gear.forEach(g=>g.rotation.x-=v*dt/.29);
+hero.scale.y=v<1&&!ride?1+Math.sin(tt*2.5)*.012:1;tail2.rotation.x=Math.sin(tt*(v>2?12:2))*(v>2?.25:.06)-go*.3;tail2.rotation.z=Math.sin(tt*6)*.12*go;
+if(ride==2&&!wreck&&(st+=dt)>.09){st=0;const m=smoke[si++%10];m.position.set(p.x+Math.sin(me.rotation.y)*2.9+Math.cos(me.rotation.y)*.7,p.y+.6,p.z+Math.cos(me.rotation.y)*2.9-Math.sin(me.rotation.y)*.7);m.scale.setScalar(.6)}
+smoke.forEach(m=>{m.scale.multiplyScalar(1+dt*3);m.position.y+=dt;m.visible=m.scale.x<2.5})}
+{const sk=document.createElement("canvas");sk.width=4;sk.height=256;const g=sk.getContext("2d"),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,"#3f7fc4");gr.addColorStop(.55,"#9fcbe8");gr.addColorStop(1,"#f3c58a");g.fillStyle=gr;g.fillRect(0,0,4,256);scene.background=new T.CanvasTexture(sk);scene.fog.color.set(0xe9c597);scene.fog.near=120;scene.fog.far=460;cam.far=700;cam.updateProjectionMatrix()}
+for(const [x,z,r] of[[-210,-190,45],[-160,-240,30],[-250,-120,24]]){const m=mesh(new T.ConeGeometry(r,r*1.1,4),0xd8a85f,x,-34+r*.55,z);m.rotation.y=Math.PI/4}
+mesh(new T.CircleGeometry(32,36),0x2f9fc4,190,-33.8,170).rotation.x=-Math.PI/2;
+for(let i=0;i<14;i++){const a=i*.45,g=group(scene,190+Math.cos(a)*38,-34,170+Math.sin(a)*38);cyl(.5,.8,10,0x7a5a38,0,5,0,g);for(let j=0;j<7;j++){const l=group(g,0,10,0);l.rotation.y=j*.9;box(1.4,.15,5,0x2f8f4e,0,-.6,2.4,l).rotation.x=.3}}
+for(let i=0;i<16;i++){const x=-200+(i%4)*14,z=170+(i/4|0)*14;cyl(2,2.3,i%3?14:6,0xe6d3ac,x,i%3?-27:-31,z)}
+const chests=[[-200,190],[190,170],[-190,-160],[230,-200],[0,250],[0,-255],[-255,20],[150,-90]].map(([x,z])=>{const g=group(scene,x,-33,z);box(3,2,2,0x8a5a2a,0,0,0,g);box(3.1,.5,2.1,0xffd23f,0,1.2,0,g);cyl(.25,.25,30,0xffe14d,0,17,0,g);return{g,x,z,t:0}});
+const lifts=[-112,112].map(x=>{mesh(new T.CylinderGeometry(6,6,.6,28),0x35d0c0,x,-33.6,0);cyl(.4,.4,40,0x9ffff0,x,-14,0);return x});
+setInterval(()=>{if(!playing||p.y>-30)return;for(const q of chests){if(q.g.visible&&Math.hypot(p.x-q.x,p.z-q.z)<5){q.g.visible=false;q.t=Date.now();money+=100;msg="لقيت كنز! 100 جنيه";beep(880,.4,.2);save()}else if(!q.g.visible&&Date.now()-q.t>60000)q.g.visible=true}
+if(lifts.some(x=>Math.hypot(p.x-x,p.z)<6)){p.set(0,0,5);vy=0;msg="رجعت المدينة"}},150);
+$("start").querySelector("h1").insertAdjacentHTML("afterend",'<div><button id="boy">ولد</button><button id="grl">بنت</button></div>');
+const pick=v=>{X.girl=v;dress();keep();gtxt();$("boy").style.background=v?"":"#ffe14d";$("grl").style.background=v?"#ff9fc8":""};
+$("boy").onclick=()=>pick(0);$("grl").onclick=()=>pick(1);pick(X.girl||0);$("gender").style.display="none";
+requestAnimationFrame(anim);
+</script>
+</body>
+</html>
